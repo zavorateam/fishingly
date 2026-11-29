@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y libc6-i386 lib32z1 lib32stdc++6 lib32gcc-s1
+          sudo apt-get install -y libc6-i386 lib32z1 lib32stdc++6 lib32gcc-s1 libxt6:i386 libx11-6:i386 libxext6:i386 libxrender1:i386 libxi6:i386 libxmu6:i386 libsm6:i386 libice6:i386
       - name: Fetch pinned J2ME WTK toolchain (sparse checkout)
         run: |
           git clone --filter=blob:none --no-checkout https://github.com/Feodor0090/j2me_compiler.git "$RUNNER_TEMP/j2me-toolchain"

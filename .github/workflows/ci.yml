@@ -46,11 +46,6 @@ jobs:
       - name: Autoformat pushed branch
         if: github.event_name == 'push'
         run: ./quality fix
-      - name: Run strict quality gate
-        env:
-          J2ME_COMPILER_DIR: ${{ runner.temp }}/j2me-toolchain
-          SKIP_PROGUARD: "1"
-        run: ./quality strict
       - name: Commit formatter changes
         if: github.event_name == 'push'
         run: |
@@ -67,3 +62,8 @@ jobs:
           fi
           git commit -m "style: apply quality formatter"
           git push origin "HEAD:${GITHUB_REF}"
+      - name: Run strict quality gate
+        env:
+          J2ME_COMPILER_DIR: ${{ runner.temp }}/j2me-toolchain
+          SKIP_PROGUARD: "1"
+        run: ./quality strict

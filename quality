@@ -61,6 +61,9 @@ run_build() {
 
 verify_artifacts() {
   local jar_file="jar/fishingly-1.2.0.jar"
+  if [[ "${SKIP_PROGUARD:-0}" != "1" ]]; then
+    jar_file="jar/fishingly-1.2.0_obf.jar"
+  fi
   local jad_file="jar/fishingly-1.2.0.jad"
   [[ -f "$jar_file" ]] || {
     echo "Missing build artifact: $jar_file" >&2
@@ -72,6 +75,10 @@ verify_artifacts() {
   }
   jar tf "$jar_file" | grep -Fxq "fishingly/FishingMIDlet.class" || {
     echo "MIDlet entry class is missing from $jar_file" >&2
+    return 1
+  }
+  grep -Fxq 'MIDlet-Jar-URL: $(basename "$jar_file")' "$jad_file" || {
+    echo "MIDlet-Jar-URL in $jad_file does not point to the verified JAR" >&2
     return 1
   }
   grep -Fxq 'MIDlet-1: Fishingly,,fishingly.FishingMIDlet' "$jad_file" || {

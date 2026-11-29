@@ -65,5 +65,4 @@ jobs:
       - name: Run strict quality gate
         env:
           J2ME_COMPILER_DIR: ${{ runner.temp }}/j2me-toolchain
-          SKIP_PROGUARD: "1"
         run: ./quality strict

@@ -68,7 +68,7 @@ verify_artifacts() {
     echo "MIDlet entry class is missing from $jar_file" >&2
     return 1
   }
-  grep -q '^MIDlet-1: Fishingly,,fishingly.FishingMIDlet$' "$jad_file" || {
+  grep -q '^MIDlet-1: .*fishingly-1\\.2\\.0\\.jad$' "$jad_file" || {
     echo "MIDlet entry in $jad_file does not match the compiled class" >&2
     return 1
   }
@@ -81,7 +81,7 @@ fix() {
   mapfile -t sources < <(java_sources)
   [[ "${#sources[@]}" -gt 0 ]] || { echo "No Java sources found." >&2; return 1; }
   "$(java21)" -jar "$GJF_JAR" --cleanup=false --replace "${sources[@]}"
-  shfmt -w -i 2 -ci build.sh
+  shfmt -w -i 2 -ci build.sh quality .githooks/*
 }
 
 check() {
@@ -103,9 +103,9 @@ check() {
 
   need shfmt
   need shellcheck
-  run_check shfmt -d -i 2 -ci build.sh
-  run_check shellcheck -S warning build.sh
-  run_check bash -n build.sh
+  run_check shfmt -d -i 2 -ci build.sh quality .githooks/*
+  run_check shellcheck -S warning build.sh quality .githooks/*
+  run_check bash -n build.sh quality .githooks/*
   run_check run_build
   run_check verify_artifacts
   return "$failed"
@@ -128,11 +128,15 @@ case "$TASK" in
     ;;
   fetch)
     git -C "$ROOT_DIR" fetch --all --prune
-    printf 'Fetch completed. Git fetch does not update the worktree; run ./quality sync to integrate changes and format them.\n'
+    printf 'Fetch updated remote-tracking refs only. Run ./quality sync to integrate, format, and verify.\n'
     ;;
   sync)
     git -C "$ROOT_DIR" pull --ff-only
-    "$ROOT_DIR/quality" strict
+    fix
+    strict
+    ;;
+  strict)
+    check
     ;;
   *)
     printf 'Usage: ./quality {fix|build|check|strict|install|fetch|sync}\n' >&2

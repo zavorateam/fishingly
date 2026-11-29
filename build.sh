@@ -110,8 +110,11 @@ if [[ "${SKIP_PROGUARD:-0}" != "1" ]]; then
   OBF_JAR="$OUTPUT_DIR/${APP}-${VERSION}_obf.jar"
   PROGUARD_CONFIG="$BUILD_DIR/proguard.pro"
   cp "$ROOT_DIR/proguard.cfg" "$PROGUARD_CONFIG"
-  printf '\n-injars "%s"\n-outjars "%s"\n-libraryjars "%s"\n' \
-    "$BASE_JAR" "$OBF_JAR" "$CLASSPATH" >>"$PROGUARD_CONFIG"
+  printf '\n-injars "%s"\n-outjars "%s"\n' \
+    "$BASE_JAR" "$OBF_JAR" >>"$PROGUARD_CONFIG"
+  for library_jar in "${LIB_JARS[@]}"; do
+    printf -- '-libraryjars "%s"\n' "$library_jar" >>"$PROGUARD_CONFIG"
+  done
   "$PROGUARD" "@$PROGUARD_CONFIG"
   FINAL_JAR="$OBF_JAR"
 fi

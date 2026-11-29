@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+      - name: Set up JDK 8
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "8"
+      - name: Install 32-bit runtime libraries for WTK preverify
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y libc6-i386 lib32z1 lib32stdc++6 lib32gcc-s1
+      - name: Fetch pinned J2ME WTK toolchain (sparse checkout)
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/Feodor0090/j2me_compiler.git "$RUNNER_TEMP/j2me-toolchain"
+          git -C "$RUNNER_TEMP/j2me-toolchain" sparse-checkout init --cone
+          git -C "$RUNNER_TEMP/j2me-toolchain" sparse-checkout set WTK2.5.2 proguard
+          git -C "$RUNNER_TEMP/j2me-toolchain" fetch --depth 1 origin 6264ba9953c122de6e6a1c9ef9eb33f8cdd58e52
+          git -C "$RUNNER_TEMP/j2me-toolchain" checkout --detach 6264ba9953c122de6e6a1c9ef9eb33f8cdd58e52
+      - name: Build and preverify MIDlet
+        env:
+          J2ME_COMPILER_DIR: ${{ runner.temp }}/j2me-toolchain
+          SKIP_PROGUARD: "1"
+        run: ./build.sh
+      - name: Verify packaged MIDlet
+        run: |
+          jar tf jar/fishingly-1.2.0.jar | grep -Fx "fishingly/FishingMIDlet.class"
+          grep -q '^MIDlet-1: Fishingly,,fishingly.FishingMIDlet$' jar/fishingly-1.2.0.jad

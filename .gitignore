@@ -7,3 +7,4 @@ proguard-local.cfg
 .idea/uiDesigner.xml
 jar/
 j2me_compiler/
+build/

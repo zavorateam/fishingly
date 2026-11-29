@@ -62,8 +62,14 @@ run_build() {
 verify_artifacts() {
   local jar_file="jar/fishingly-1.2.0.jar"
   local jad_file="jar/fishingly-1.2.0.jad"
-  [[ -f "$jar_file" ]] || { echo "Missing build artifact: $jar_file" >&2; return 1; }
-  [[ -f "$jad_file" ]] || { echo "Missing build artifact: $jad_file" >&2; return 1; }
+  [[ -f "$jar_file" ]] || {
+    echo "Missing build artifact: $jar_file" >&2
+    return 1
+  }
+  [[ -f "$jad_file" ]] || {
+    echo "Missing build artifact: $jad_file" >&2
+    return 1
+  }
   jar tf "$jar_file" | grep -Fxq "fishingly/FishingMIDlet.class" || {
     echo "MIDlet entry class is missing from $jar_file" >&2
     return 1
@@ -79,7 +85,10 @@ fix() {
   need shfmt
   ensure_formatter
   mapfile -t sources < <(java_sources)
-  [[ "${#sources[@]}" -gt 0 ]] || { echo "No Java sources found." >&2; return 1; }
+  [[ "${#sources[@]}" -gt 0 ]] || {
+    echo "No Java sources found." >&2
+    return 1
+  }
   "$(java21)" -jar "$GJF_JAR" --cleanup=false --replace "${sources[@]}"
   shfmt -w -i 2 -ci build.sh quality .githooks/*
 }
@@ -119,7 +128,7 @@ case "$TASK" in
     run_build
     verify_artifacts
     ;;
-  check|strict)
+  check | strict)
     check
     ;;
   install)

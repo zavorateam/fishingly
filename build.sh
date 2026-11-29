@@ -54,7 +54,7 @@ mkdir -p "$BUILD_DIR/classes" "$BUILD_DIR/preverified" "$OUTPUT_DIR"
 MANIFEST="$BUILD_DIR/MANIFEST.MF"
 cp "$ROOT_DIR/Application Descriptor" "$MANIFEST"
 COMMIT="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-printf 'Build-Commit: %s\n' "$COMMIT" >> "$MANIFEST"
+printf 'Build-Commit: %s\n' "$COMMIT" >>"$MANIFEST"
 sed -i "s|^MIDlet-Jar-URL: .*|MIDlet-Jar-URL: ${APP}-${VERSION}.jar|" "$MANIFEST"
 
 mapfile -t SOURCES < <(find "$ROOT_DIR/src" -type f -name '*.java' -print | sort)
@@ -70,7 +70,10 @@ shopt -u nullglob
   echo "No WTK libraries found in $WTK_HOME/lib" >&2
   exit 1
 }
-CLASSPATH="$(IFS=:; printf '%s' "${LIB_JARS[*]}")"
+CLASSPATH="$(
+  IFS=:
+  printf '%s' "${LIB_JARS[*]}"
+)"
 
 echo "Compiling $APP $VERSION..."
 (
@@ -108,7 +111,7 @@ if [[ "${SKIP_PROGUARD:-0}" != "1" ]]; then
   PROGUARD_CONFIG="$BUILD_DIR/proguard.pro"
   cp "$ROOT_DIR/proguard.cfg" "$PROGUARD_CONFIG"
   printf '\n-injars "%s"\n-outjars "%s"\n-libraryjars "%s"\n' \
-    "$BASE_JAR" "$OBF_JAR" "$CLASSPATH" >> "$PROGUARD_CONFIG"
+    "$BASE_JAR" "$OBF_JAR" "$CLASSPATH" >>"$PROGUARD_CONFIG"
   "$PROGUARD" "@$PROGUARD_CONFIG"
   FINAL_JAR="$OBF_JAR"
 fi
@@ -116,7 +119,7 @@ fi
 FINAL_NAME="$(basename "$FINAL_JAR")"
 JAD="$OUTPUT_DIR/${APP}-${VERSION}.jad"
 cp "$MANIFEST" "$JAD"
-printf 'MIDlet-Jar-Size: %s\n' "$(wc -c < "$FINAL_JAR" | tr -d ' ')" >> "$JAD"
+printf 'MIDlet-Jar-Size: %s\n' "$(wc -c <"$FINAL_JAR" | tr -d ' ')" >>"$JAD"
 sed -i "s|^MIDlet-Jar-URL: .*|MIDlet-Jar-URL: $FINAL_NAME|" "$JAD"
 
 echo "Build complete:"

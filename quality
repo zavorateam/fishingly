@@ -77,7 +77,7 @@ verify_artifacts() {
     echo "MIDlet entry class is missing from $jar_file" >&2
     return 1
   }
-  grep -Fxq 'MIDlet-Jar-URL: $(basename "$jar_file")' "$jad_file" || {
+  grep -Fxq "MIDlet-Jar-URL: $(basename "$jar_file")" "$jad_file" || {
     echo "MIDlet-Jar-URL in $jad_file does not point to the verified JAR" >&2
     return 1
   }

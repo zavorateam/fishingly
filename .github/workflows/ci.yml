@@ -11,17 +11,39 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  quality:
+    name: Java ME quality gate
     runs-on: ubuntu-22.04
     steps:
       - name: Check out source
         uses: actions/checkout@v6
-      - name: Set up JDK 8
+      - name: Set up formatter JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "21"
+      - name: Install shell quality tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck shfmt
+      - name: Check Java and shell formatting
+        run: |
+          mkdir -p .quality-tools
+          curl --fail --location --silent --show-error \
+            https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar \
+            --output .quality-tools/google-java-format-2.0.0-all-deps.jar
+          echo "c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639  .quality-tools/google-java-format-2.0.0-all-deps.jar" | sha256sum --check
+          mapfile -t sources < <(find src -type f -name '*.java' -print | sort)
+          java -jar .quality-tools/google-java-format-2.0.0-all-deps.jar --cleanup=false --dry-run --set-exit-if-changed "${sources[@]}"
+          shfmt -d -i 2 -ci build.sh
+          shellcheck -S warning build.sh
+          bash -n build.sh
+      - name: Set up JDK 8 for legacy Java ME bytecode
         uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: "8"
-      - name: Install 32-bit runtime libraries for WTK preverify
+      - name: Install 32-bit WTK runtime dependencies
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
@@ -33,12 +55,8 @@ jobs:
           git -C "$RUNNER_TEMP/j2me-toolchain" sparse-checkout set WTK2.5.2 proguard
           git -C "$RUNNER_TEMP/j2me-toolchain" fetch --depth 1 origin 6264ba9953c122de6e6a1c9ef9eb33f8cdd58e52
           git -C "$RUNNER_TEMP/j2me-toolchain" checkout --detach 6264ba9953c122de6e6a1c9ef9eb33f8cdd58e52
-      - name: Build and preverify MIDlet
+      - name: Build and verify MIDlet
         env:
           J2ME_COMPILER_DIR: ${{ runner.temp }}/j2me-toolchain
           SKIP_PROGUARD: "1"
-        run: ./build.sh
-      - name: Verify packaged MIDlet
-        run: |
-          jar tf jar/fishingly-1.2.0.jar | grep -Fx "fishingly/FishingMIDlet.class"
-          grep -q '^MIDlet-1: Fishingly,,fishingly.FishingMIDlet$' jar/fishingly-1.2.0.jad
+        run: ./quality build

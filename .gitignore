@@ -8,3 +8,4 @@ proguard-local.cfg
 jar/
 j2me_compiler/
 build/
+.quality-tools/

@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+
+TASK="${1:-check}"
+GJF_VERSION="2.0.0"
+GJF_SHA256="c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+GJF_URL="https://github.com/google/google-java-format/releases/download/v${GJF_VERSION}/google-java-format-${GJF_VERSION}-all-deps.jar"
+GJF_JAR="$ROOT_DIR/.quality-tools/google-java-format-${GJF_VERSION}-all-deps.jar"
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || {
+    printf 'Missing required command: %s\n' "$1" >&2
+    exit 127
+  }
+}
+
+java21() {
+  local home="${JAVA21_HOME:-${JAVA_HOME_21_X64:-${JAVA_HOME:-}}}"
+  if [[ -n "$home" && -x "$home/bin/java" ]]; then
+    printf '%s' "$home/bin/java"
+  else
+    command -v java
+  fi
+}
+
+ensure_formatter() {
+  need curl
+  need sha256sum
+  local java_bin
+  java_bin="$(java21)"
+  "$java_bin" -version 2>&1 | grep -Eq 'version "2[1-9]' || {
+    echo "google-java-format $GJF_VERSION requires JDK 21 or newer. Set JAVA21_HOME." >&2
+    return 1
+  }
+  mkdir -p "$(dirname "$GJF_JAR")"
+  if [[ ! -f "$GJF_JAR" ]]; then
+    curl --fail --location --silent --show-error "$GJF_URL" --output "$GJF_JAR"
+  fi
+  printf '%s  %s\n' "$GJF_SHA256" "$GJF_JAR" | sha256sum --check --status || {
+    rm -f "$GJF_JAR"
+    echo "google-java-format checksum mismatch." >&2
+    return 1
+  }
+}
+
+java_sources() {
+  find "$ROOT_DIR/src" -type f -name '*.java' -print | sort
+}
+
+run_build() {
+  local java8_home="${JAVA8_HOME:-${JAVA_HOME_8_X64:-${JAVA_HOME:-}}}"
+  if [[ -z "$java8_home" || ! -x "$java8_home/bin/javac" ]]; then
+    echo "JDK 8 is required to build CLDC 1.1 / MIDP 2.0 bytecode. Set JAVA8_HOME." >&2
+    return 1
+  fi
+  env JAVA_HOME="$java8_home" ./build.sh
+}
+
+verify_artifacts() {
+  local jar_file="jar/fishingly-1.2.0.jar"
+  local jad_file="jar/fishingly-1.2.0.jad"
+  [[ -f "$jar_file" ]] || { echo "Missing build artifact: $jar_file" >&2; return 1; }
+  [[ -f "$jad_file" ]] || { echo "Missing build artifact: $jad_file" >&2; return 1; }
+  jar tf "$jar_file" | grep -Fxq "fishingly/FishingMIDlet.class" || {
+    echo "MIDlet entry class is missing from $jar_file" >&2
+    return 1
+  }
+  grep -q '^MIDlet-1: Fishingly,,fishingly.FishingMIDlet$' "$jad_file" || {
+    echo "MIDlet entry in $jad_file does not match the compiled class" >&2
+    return 1
+  }
+  echo "JAR/JAD validation passed."
+}
+
+fix() {
+  need shfmt
+  ensure_formatter
+  mapfile -t sources < <(java_sources)
+  [[ "${#sources[@]}" -gt 0 ]] || { echo "No Java sources found." >&2; return 1; }
+  "$(java21)" -jar "$GJF_JAR" --cleanup=false --replace "${sources[@]}"
+  shfmt -w -i 2 -ci build.sh
+}
+
+check() {
+  local failed=0
+  run_check() {
+    printf '\n==>'
+    printf ' %q' "$@"
+    printf '\n'
+    "$@" || failed=1
+  }
+
+  local java_bin
+  java_bin="$(java21)"
+  ensure_formatter || failed=1
+  if [[ -f "$GJF_JAR" ]]; then
+    mapfile -t sources < <(java_sources)
+    run_check "$java_bin" -jar "$GJF_JAR" --cleanup=false --dry-run --set-exit-if-changed "${sources[@]}"
+  fi
+
+  need shfmt
+  need shellcheck
+  run_check shfmt -d -i 2 -ci build.sh
+  run_check shellcheck -S warning build.sh
+  run_check bash -n build.sh
+  run_check run_build
+  run_check verify_artifacts
+  return "$failed"
+}
+
+case "$TASK" in
+  fix)
+    fix
+    ;;
+  build)
+    run_build
+    verify_artifacts
+    ;;
+  check|strict)
+    check
+    ;;
+  install)
+    git -C "$ROOT_DIR" config core.hooksPath .githooks
+    printf 'Installed repository hooks (core.hooksPath=.githooks).\n'
+    ;;
+  fetch)
+    git -C "$ROOT_DIR" fetch --all --prune
+    printf 'Fetch completed. Git fetch does not update the worktree; run ./quality sync to integrate changes and format them.\n'
+    ;;
+  sync)
+    git -C "$ROOT_DIR" pull --ff-only
+    "$ROOT_DIR/quality" strict
+    ;;
+  *)
+    printf 'Usage: ./quality {fix|build|check|strict|install|fetch|sync}\n' >&2
+    exit 2
+    ;;
+esac

@@ -45,3 +45,26 @@ Fishingly — игра-рыбалка для Java ME телефонов с CLDC 
 GitHub Actions собирает исходники J2ME, выполняет preverify и проверяет наличие FishingMIDlet в JAR. CodeQL анализирует Java исходники в режиме без сборки; Gitleaks сканирует полную Git-историю.
 
 Сборка подтверждает компиляцию и корректность упаковки, но не заменяет игровой тест на реальном телефоне или в Java ME эмуляторе.
+## Quality Gate
+
+Используется единая команда:
+
+    ./quality fix
+    ./quality check
+    ./quality strict
+    ./quality install
+    ./quality fetch
+    ./quality sync
+
+- fix — форматирует Java через google-java-format 2.0.0 без семантических cleanup-изменений и shell через shfmt.
+- check — проверяет Java formatting, ShellCheck, bash syntax, компилирует MIDlet, выполняет CLDC preverify и проверяет итоговый JAR/JAD.
+- strict — полный quality check.
+- install — включает Git hooks из .githooks.
+- fetch — только получает refs; рабочее дерево не меняется.
+- sync — fast-forward pull с последующей строгой проверкой.
+
+Для локальной работы нужны JDK 21+ для google-java-format и JDK 8 для старого CLDC/MIDP toolchain. Укажите JAVA21_HOME и JAVA8_HOME, если они не являются системным JDK. Сам инструмент форматирования загружается автоматически в .quality-tools и проверяется по SHA-256.
+
+После ./quality install автоформатирование и полная проверка выполняются после merge, rebase и переключения ветки. Перед push запускается полный build/verify gate.
+
+Mypy относится к Python. Для этого Java ME-проекта эквивалентные compile-time проверки — компиляция против CLDC 1.1 / MIDP 2.0 API и обязательный WTK preverify. Они проверяют корректность типов и допустимость байткода для целевой Java ME среды; это не доказывает корректность игрового поведения на телефоне.

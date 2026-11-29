@@ -68,7 +68,7 @@ verify_artifacts() {
     echo "MIDlet entry class is missing from $jar_file" >&2
     return 1
   }
-  grep -q '^MIDlet-1: .*fishingly-1\\.2\\.0\\.jad$' "$jad_file" || {
+  grep -Fxq 'MIDlet-1: Fishingly,,fishingly.FishingMIDlet' "$jad_file" || {
     echo "MIDlet entry in $jad_file does not match the compiled class" >&2
     return 1
   }
@@ -133,9 +133,6 @@ case "$TASK" in
   sync)
     git -C "$ROOT_DIR" pull --ff-only
     fix
-    strict
-    ;;
-  strict)
     check
     ;;
   *)

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   quality:
@@ -26,18 +26,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck shfmt
-      - name: Check Java and shell formatting
-        run: |
-          mkdir -p .quality-tools
-          curl --fail --location --silent --show-error \
-            https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar \
-            --output .quality-tools/google-java-format-2.0.0-all-deps.jar
-          echo "c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639  .quality-tools/google-java-format-2.0.0-all-deps.jar" | sha256sum --check
-          mapfile -t sources < <(find src -type f -name '*.java' -print | sort)
-          java -jar .quality-tools/google-java-format-2.0.0-all-deps.jar --cleanup=false --dry-run --set-exit-if-changed "${sources[@]}"
-          shfmt -d -i 2 -ci build.sh
-          shellcheck -S warning build.sh
-          bash -n build.sh
       - name: Set up JDK 8 for legacy Java ME bytecode
         uses: actions/setup-java@v5
         with:
@@ -55,8 +43,27 @@ jobs:
           git -C "$RUNNER_TEMP/j2me-toolchain" sparse-checkout set WTK2.5.2 proguard
           git -C "$RUNNER_TEMP/j2me-toolchain" fetch --depth 1 origin 6264ba9953c122de6e6a1c9ef9eb33f8cdd58e52
           git -C "$RUNNER_TEMP/j2me-toolchain" checkout --detach 6264ba9953c122de6e6a1c9ef9eb33f8cdd58e52
-      - name: Build and verify MIDlet
+      - name: Autoformat pushed branch
+        if: github.event_name == 'push'
+        run: ./quality fix
+      - name: Run strict quality gate
         env:
           J2ME_COMPILER_DIR: ${{ runner.temp }}/j2me-toolchain
           SKIP_PROGUARD: "1"
-        run: ./quality build
+        run: ./quality strict
+      - name: Commit formatter changes
+        if: github.event_name == 'push'
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u -- src build.sh quality .githooks
+          if git diff --cached --quiet; then
+            echo "No tracked source formatting changes."
+            exit 0
+          fi
+          git commit -m "style: apply quality formatter"
+          git push origin "HEAD:${GITHUB_REF}"
